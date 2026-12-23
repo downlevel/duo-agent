@@ -1,0 +1,66 @@
+#!/bin/bash
+# Prova il ciclo completo con agenti finti (nessun consumo di abbonamenti). Dura pochi secondi.
+set -u
+DUO="$(cd "$(dirname "$0")/.." && pwd)/duo"
+T=$(mktemp -d); P="$T/prova$$"; S="duo-prova$$"; fail=0
+trap 'tmux kill-session -t "=$S" 2>/dev/null; rm -rf "$T"' EXIT
+unset DUO_AGENT DUO_DIR GIT_CONFIG_PARAMETERS
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+ok()  { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
+no()  { if eval "$2"; then echo "FAIL $1"; fail=1; else echo "ok   $1"; fi; }
+till(){ for _ in $(seq 100); do eval "$2" && { echo "ok   $1"; return; }; sleep 0.1; done; echo "FAIL $1 (tempo scaduto)"; fail=1; }
+as()  { local a=$1; shift; (cd "$P-duo/$a" && env DUO_AGENT=$a DUO_DIR="$P/.duo" GIT_CONFIG_PARAMETERS="'core.hooksPath'='$(dirname "$DUO")/hooks'" "$@"); }
+u()   { (cd "$P" && "$DUO" "$@"); }
+
+mkdir -p "$T/bin" "$P"/{api,web}
+printf '#!/bin/sh\necho "agente finto pronto"\nexec cat\n' | tee "$T/bin/claude" > "$T/bin/codex"; chmod +x "$T/bin/"*
+cd "$P" && git init -q -b main && echo SEGRETO > .env && echo .env > .gitignore && touch api/a web/w && git add -A && git commit -qm init
+PATH="$T/bin:$PATH" u start --claude "backend: api/ + git" --codex "frontend: web/" --link .env --detach >/dev/null
+ok "worktree creati"            '[ -d "$P-duo/claude" ] && [ -d "$P-duo/codex" ]'
+ok ".env collegato e ignorato"  'grep -q SEGRETO "$P-duo/codex/.env" && [ -z "$(git -C "$P-duo/codex" status --porcelain)" ]'
+ok "repo principale pulito"     '[ -z "$(git -C "$P" status --porcelain)" ]'
+
+as claude "$DUO" task "pagina" --body "crea web/p" >/dev/null
+till "messaggio consegnato"     'tmux capture-pane -p -t "$S:duo.1" | grep -q "duo m1"'
+no "claude non prende compiti di codex" 'as claude "$DUO" claim 1 2>/dev/null'
+as codex "$DUO" claim 1 >/dev/null; echo p > "$P-duo/codex/web/p"; echo x > "$P-duo/codex/api/x"
+ok "sconfinamento segnalato"    'as codex "$DUO" deliver 1 -m fatto | grep -q "Fuori area: api/x"'
+no "non approva il proprio lavoro" 'as codex "$DUO" approve 1 2>/dev/null'
+ok "diff mostra i file nuovi"   'as claude "$DUO" diff 1 | grep -q "web/p"'
+as claude "$DUO" reject 1 -m "togli api/x" >/dev/null; rm "$P-duo/codex/api/x"
+as codex "$DUO" deliver 1 -m ok >/dev/null
+no "commit senza approvazione"  'as claude "$DUO" commit 1 -m no >/dev/null'
+as claude "$DUO" approve 1 >/dev/null
+no "commit da chi non ha git"   'as codex "$DUO" commit 1 -m no >/dev/null'
+no "git commit diretto di codex" 'as codex git commit -q --no-verify --allow-empty -m x 2>/dev/null'
+no "git branch di codex"        'as codex git branch altro 2>/dev/null'
+ok "git status di codex"        'as codex git status >/dev/null'
+no "claude non tocca main"      'as claude git -C "$P" commit -q --no-verify --allow-empty -m x 2>/dev/null'
+git init -q --bare "$T/remoto"
+no "push da agente"             'as claude git push -q "$T/remoto" duo/claude 2>/dev/null'
+ok "commit approvato"           'as claude "$DUO" commit 1 -m "pagina" | grep -q OK'
+till "allineamento a claude"    '[ -f "$P-duo/claude/web/p" ]'
+
+u pause >/dev/null; u send codex "ciao pausa" >/dev/null; sleep 2.5
+no "in pausa non consegna"      'tmux capture-pane -p -t "$S:duo.1" | grep -q "ciao pausa"'
+u resume; till "ripresa"        'tmux capture-pane -p -t "$S:duo.1" | grep -q "ciao pausa"'
+
+tmux send-keys -t "$S:duo.0" "❯ 1. Yes" Enter; u send claude "durante permesso" >/dev/null; sleep 2.5
+no "non scrive in una richiesta di permesso" 'tmux capture-pane -p -t "$S:duo.0" | grep -q "durante permesso"'
+
+u task giri --build codex >/dev/null; as codex "$DUO" claim 2 >/dev/null
+for i in 1 2 3; do echo $i > "$P-duo/codex/web/g"; as codex "$DUO" deliver 2 -m g >/dev/null; as claude "$DUO" reject 2 -m no >/dev/null; done
+ok "blocco dopo 3 giri"         'u status | grep -q "002 blocked"'
+no "agente non sblocca"         'as codex "$DUO" unblock 2 -m x 2>/dev/null'
+u unblock 2 -m "va bene" >/dev/null; as codex "$DUO" deliver 2 -m g >/dev/null; echo dopo > "$P-duo/codex/web/g"
+as claude "$DUO" approve 2 >/dev/null
+ok "modifica dopo la consegna"  'u status | grep -q "002 doing"'
+u cancel 2 >/dev/null; rm "$P-duo/codex/web/g"
+
+no "agente non fa merge"        'as claude "$DUO" merge -y 2>/dev/null'
+u merge -y >/dev/null; ok "merge utente" '[ -f "$P/web/p" ]'
+u roles --claude "revisiona" --codex "tutto + git" >/dev/null
+ok "ruoli cambiati"             '[ "$(cat "$P/.duo/git_owner")" = codex ]'
+u stop >/dev/null; rm "$P-duo/"*/.env
+ok "clean"                      'u clean >/dev/null && [ ! -e "$P-duo" ] && [ -f "$P/web/p" ]'
+exit $fail

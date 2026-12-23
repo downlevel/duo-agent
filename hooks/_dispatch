@@ -1,0 +1,25 @@
+#!/bin/sh
+# Hook git attivo SOLO nelle finestre degli agenti (via GIT_CONFIG_PARAMETERS).
+# Applica le regole di duo, poi richiama l'eventuale hook originale del progetto.
+name=$(basename "$0")
+owner=$(cat "$DUO_DIR/git_owner" 2>/dev/null)
+base=$(cat "$DUO_DIR/base" 2>/dev/null)
+input=""
+no() { echo "duo: $1" >&2; exit 1; }
+
+case "$name" in
+  pre-push) no "il push lo fa solo l'utente, da una sua shell." ;;
+  pre-commit|pre-merge-commit|pre-rebase)
+    [ "$DUO_AGENT" = "$owner" ] || no "git e' affidato a: ${owner:-utente}. Consegna con 'duo deliver'." ;;
+  reference-transaction)
+    input=$(cat)
+    if [ "$1" = prepared ]; then
+      [ "$DUO_AGENT" = "$owner" ] || no "git e' affidato a: ${owner:-utente}. Consegna con 'duo deliver'."
+      printf '%s\n' "$input" | grep -q " refs/heads/$base\$" && no "il branch $base si aggiorna solo con 'duo merge', lanciato dall'utente."
+    fi ;;
+esac
+
+dir=$(git config --local core.hooksPath 2>/dev/null) || dir="$(git rev-parse --git-common-dir)/hooks"
+[ -x "$dir/$name" ] || exit 0
+if [ "$name" = reference-transaction ]; then printf '%s\n' "$input" | "$dir/$name" "$@"
+else exec "$dir/$name" "$@"; fi
