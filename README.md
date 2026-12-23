@@ -10,6 +10,7 @@ finestra (`Ctrl-b n`) è una shell per te. `Ctrl-b d` esce lasciandoli al lavoro
 
 ## Ruoli
 - Testo libero (`"scrive il codice"`), aree (`"backend: api/, db/"`) e `+ git` per chi fa i commit.
+- Le aree accettano jolly: `plugin-*/` copre anche le cartelle create in seguito.
 - Senza `+ git` i commit li fai tu con `duo commit N -m "..."`.
 - Si cambiano quando vuoi: `duo roles --claude "..." --codex "..." --git claude|codex|utente`.
 - Il controllo delle aree segnala gli sconfinamenti alla consegna, non li impedisce.

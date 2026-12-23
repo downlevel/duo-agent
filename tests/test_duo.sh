@@ -15,11 +15,17 @@ u()   { (cd "$P" && "$DUO" "$@"); }
 mkdir -p "$T/bin" "$P"/{api,web}
 printf '#!/bin/sh\necho "agente finto pronto"\nexec cat\n' | tee "$T/bin/claude" > "$T/bin/codex"; chmod +x "$T/bin/"*
 cd "$P" && git init -q -b main && echo SEGRETO > .env && echo .env > .gitignore && touch api/a web/w && git add -A && git commit -qm init
-PATH="$T/bin:$PATH" u start --claude "backend: api/ + git" --codex "frontend: web/" --link .env --detach >/dev/null
+PATH="$T/bin:$PATH" u start --claude "backend: api/ + git" --codex "frontend: web/, App-*/" --link .env --detach >/dev/null
 ok "worktree creati"            '[ -d "$P-duo/claude" ] && [ -d "$P-duo/codex" ]'
+[ $fail = 0 ] || exit 1
 ok ".env collegato e ignorato"  'grep -q SEGRETO "$P-duo/codex/.env" && [ -z "$(git -C "$P-duo/codex" status --porcelain)" ]'
 ok "repo principale pulito"     '[ -z "$(git -C "$P" status --porcelain)" ]'
 
+ok "aree con jolly"            'python3 - "$DUO" <<<"import sys,importlib.machinery as m
+d=m.SourceFileLoader(\"duo\",sys.argv[1]).load_module()
+s=dict(roles=dict(claude=dict(paths=[\"app\"]),codex=dict(paths=[\"App-*\"])))
+o=lambda f:d.area_owner(s,f)
+assert [o(\"App-x1/a/b\"),o(\"app/x\"),o(\"applicazione/x\"),o(\"x/App-1/a\")]==[\"codex\",\"claude\",None,None]"'
 as claude "$DUO" task "pagina" --body "crea web/p" >/dev/null
 till "messaggio consegnato"     'tmux capture-pane -p -t "$S:duo.1" | grep -q "duo m1"'
 no "claude non prende compiti di codex" 'as claude "$DUO" claim 1 2>/dev/null'

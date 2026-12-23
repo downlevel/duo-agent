@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """duo - Claude Code e Codex al lavoro sullo stesso progetto, in due finestre."""
-import argparse, contextlib, fcntl, hashlib, json, os, re, shlex, subprocess, sys, time
+import argparse, contextlib, fcntl, fnmatch, hashlib, json, os, re, shlex, subprocess, sys, time
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent
@@ -192,9 +192,12 @@ def set_roles(d, s, claude=None, codex=None, gitrole=None):
 
 def area_owner(s, f):
     best = (None, -1)
+    parts = f.split("/")
+    heads = ["/".join(parts[:i]) for i in range(1, len(parts) + 1)]
     for a in AGENTS:
         for p in s["roles"].get(a, {}).get("paths", []):
-            if (f == p or f.startswith(p + "/")) and len(p) > best[1]:
+            # i jolly valgono dentro un livello: plugin-*/ copre anche le cartelle future
+            if len(p) > best[1] and any(h.count("/") == p.count("/") and fnmatch.fnmatchcase(h, p) for h in heads):
                 best = (a, len(p))
     return best[0]
 
@@ -300,7 +303,7 @@ def cmd_start(o):
         print((d.dir / "roles.md").read_text())
         for a in AGENTS:
             for p in s["roles"].get(a, {}).get("paths", []):
-                if not (d.root / p).exists():
+                if not any(d.root.glob(p)):
                     print(f"nota: '{p}' ({a}) non esiste ancora nel progetto")
     d.log("sessione avviata")
     if not o.detach:
