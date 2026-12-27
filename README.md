@@ -2,19 +2,40 @@
 
 English | [Italiano](README.it.md)
 
+[![tests](https://github.com/downlevel/duo-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/downlevel/duo-agent/actions/workflows/tests.yml)
+
 Claude Code and Codex on the same project, side by side, handing tasks to each other.
+One builds, the other reviews, and nothing is committed until the reviewer approves.
 
     cd ~/my-project
     duo start --claude "backend: api/, db/ + git" --codex "frontend: web/"
+
+```
+┌ CLAUDE ─────────────────────┬ CODEX ──────────────────────┐
+│ the real Claude Code,       │ the real Codex CLI,         │
+│ in its own git worktree     │ in its own git worktree     │
+├ COORDINATOR ────────────────┴─────────────────────────────┤
+│ + task 001 for codex: Login                               │
+│ ▣ codex delivers 001 (files: 3)                           │
+│ ✓ claude approves 001                                     │
+│ ✔ task 001 closed, commit 1a2b3c4                         │
+└───────────────────────────────────────────────────────────┘
+```
 
 This opens tmux: Claude on the left, Codex on the right, the coordinator log below. The second
 window (`Ctrl-b n`) is a shell for you. `Ctrl-b d` leaves while they keep working, `duo attach` gets you back in.
 `Ctrl-b Q` (capital Q) closes everything after a confirmation, like `duo stop`; `duo start` picks up from there.
 
-The command's messages, and the instructions it gives the agents, are currently in Italian.
+- **The real CLIs.** Both run interactively with your existing sign-ins: type to either one at any time.
+- **They stay out of each other's way.** One worktree and one branch each; your main branch changes only when you run `duo merge`.
+- **Cross-review.** The builder cannot approve their own work, and a file changed after delivery sends the task back.
+- **Small.** One Python file, standard library only, no server.
+
+The command speaks English; the agents are told to answer in the language you write to them.
 
 ## Installation
-You need Python 3, git, tmux (tested with 3.4 on Linux), and the `claude` and `codex` commands installed and signed in.
+You need Python 3.9+, git 2.31+, tmux (tested with 3.4), and the `claude` and `codex` commands installed and signed in.
+Developed and tested on Linux. macOS has not been tried yet: reports are welcome. Windows only through WSL, also untried.
 
     git clone https://github.com/downlevel/duo-agent.git
     ln -s "$PWD/duo-agent/duo" /usr/local/bin/duo    # may need sudo
@@ -23,7 +44,7 @@ You need Python 3, git, tmux (tested with 3.4 on Linux), and the `claude` and `c
 - Free text (`"writes the code"`), areas (`"backend: api/, db/"`), and `+ git` for whoever makes the commits.
 - Areas accept wildcards: `plugin-*/` also covers folders created later.
 - Without `+ git`, you make the commits yourself with `duo commit N -m "..."`.
-- Change them whenever you like: `duo roles --claude "..." --codex "..." --git claude|codex|utente` (`utente` is you, the user).
+- Change them whenever you like: `duo roles --claude "..." --codex "..." --git claude|codex|user` (`user` is you).
 - The area check reports out-of-area changes on delivery; it does not prevent them.
 
 ## Usage
@@ -66,7 +87,12 @@ You don't need to leave duo open: `duo start` in the same project resumes the la
   or install dependencies in each one. A linked file is the same file, not a copy.
 - The first time you start duo in a project, both agents ask whether you trust the folder.
 - If you leave half-written text in a window for more than 8 seconds, a message may be appended to it.
+- Two agents use two subscriptions (or API accounts), and reviews cost tokens too.
 
-Tests: `tests/test_duo.sh` (uses fake agents, so it does not consume your subscriptions).
+## Contributing
+Issues and pull requests are welcome. Run `tests/test_duo.sh` first: it uses fake agents, so it does not
+consume your subscriptions, and it runs in its own tmux server.
+
+duo is an independent project, not affiliated with or endorsed by Anthropic or OpenAI.
 
 License: [MIT](LICENSE).

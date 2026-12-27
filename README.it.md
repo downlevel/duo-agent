@@ -3,19 +3,29 @@
 [English](README.md) | Italiano
 
 Claude Code e Codex sullo stesso progetto, in due finestre affiancate, che si passano i compiti da soli.
+Uno sviluppa, l'altro revisiona, e nulla viene committato finché chi revisiona non approva.
 
-    cd /opt/apps/mio-progetto
+    cd ~/mio-progetto
     duo start --claude "backend: api/, db/ + git" --codex "frontend: web/"
 
 Si apre tmux: Claude a sinistra, Codex a destra, sotto il registro del coordinatore. La seconda
 finestra (`Ctrl-b n`) è una shell per te. `Ctrl-b d` esce lasciandoli al lavoro, `duo attach` rientra.
 `Ctrl-b Q` (maiuscola) chiude tutto dopo una conferma, come `duo stop`; `duo start` riprende da lì.
 
+I messaggi del comando sono in inglese; agli agenti viene chiesto di risponderti nella lingua in cui scrivi.
+
+## Installazione
+Servono Python 3.9+, git 2.31+, tmux (provato con 3.4) e i comandi `claude` e `codex` installati e con accesso già fatto.
+Sviluppato e provato su Linux. macOS non è ancora stato provato: segnalazioni benvenute. Windows solo tramite WSL, anch'esso non provato.
+
+    git clone https://github.com/downlevel/duo-agent.git
+    ln -s "$PWD/duo-agent/duo" /usr/local/bin/duo    # può servire sudo
+
 ## Ruoli
 - Testo libero (`"scrive il codice"`), aree (`"backend: api/, db/"`) e `+ git` per chi fa i commit.
 - Le aree accettano jolly: `plugin-*/` copre anche le cartelle create in seguito.
 - Senza `+ git` i commit li fai tu con `duo commit N -m "..."`.
-- Si cambiano quando vuoi: `duo roles --claude "..." --codex "..." --git claude|codex|utente`.
+- Si cambiano quando vuoi: `duo roles --claude "..." --codex "..." --git claude|codex|user` (`user` sei tu).
 - Il controllo delle aree segnala gli sconfinamenti alla consegna, non li impedisce.
 
 ## Uso
@@ -58,7 +68,12 @@ Non serve lasciare duo aperto: `duo start` nello stesso progetto riprende l'ulti
   o installa le dipendenze in ciascuno. Un file collegato è lo stesso file, non una copia.
 - Al primo avvio in un progetto i due agenti chiedono se ti fidi della cartella.
 - Se lasci un testo scritto a metà in una finestra per più di 8 secondi, un messaggio può accodarsi lì.
+- Due agenti usano due abbonamenti (o account API), e anche le revisioni consumano token.
 
-Test: `tests/test_duo.sh` (agenti finti, non consuma abbonamenti).
+## Contribuire
+Issue e pull request sono benvenute. Prima lancia `tests/test_duo.sh`: usa agenti finti, non consuma abbonamenti
+e gira in un server tmux separato.
+
+duo è un progetto indipendente, non affiliato ad Anthropic o OpenAI né da loro approvato.
 
 Licenza: [MIT](LICENSE).
