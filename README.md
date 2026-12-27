@@ -42,6 +42,17 @@ Talk directly to either agent, or create tasks:
 | `duo merge` | merges everything into the main branch (only you; pushing stays manual) |
 | `duo stop`, `duo clean` | closes the session; removes worktrees and branches already merged |
 
+## Closing and resuming
+You don't need to leave duo open: `duo start` in the same project resumes the latest conversation of both agents
+(`claude --continue`, `codex resume --last`), along with roles, tasks, queued messages, and uncommitted changes.
+
+- If you close while an agent is working, the operation is interrupted: after reopening, tell it to continue.
+- `--claude-args` and `--codex-args` are not remembered: pass them again on every `duo start`.
+- For an older conversation: `/resume` in the agent's pane.
+- For a new conversation, keeping the tasks: `duo restart claude --new` (or `codex`) from the shell window.
+- `duo clean` starts over: it archives the tasks, and the next `duo start` opens new conversations.
+- `Ctrl-b d` is only needed if you want the agents to keep working while you are away.
+
 ## How it works
 - Worktrees in `<project>-duo/claude` and `<project>-duo/codex`, on branches `duo/claude` and `duo/codex`.
 - State lives in `<project>/.duo/`, excluded from git through `.git/info/exclude`. No project files are modified.
