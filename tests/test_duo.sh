@@ -77,8 +77,11 @@ assert [o(\"App-x1/a/b\"),o(\"app/x\"),o(\"application/x\"),o(\"x/App-1/a\")]==[
 f=sys.argv[1]; s=json.load(open(f)); s["git"]="utente"; s["tasks"]["001"]["reviewer"]="nessuno"; json.dump(s,open(f,"w"))'
   u start --detach >/dev/null
   ok "restart reads old state"    'tmux has-session -t "=$S" && [ "$(cat "$P/.duo/git_owner")" = user ] && u status -a | grep -q "codex→none"'
-  u stop >/dev/null; rm "$P-duo/"*/.env
+  u stop >/dev/null; rm "$P-duo/"*/.env; u send codex "stale" >/dev/null
   ok "clean"                      'u clean >/dev/null && [ ! -e "$P-duo" ] && [ -f "$P/web/p" ]'
+  ok "clean drops queued messages" '[ -z "$(ls "$P/.duo/queue" 2>/dev/null)" ]'
+  PATH="$T/bin:$PATH" u start --detach >/dev/null
+  ok "start after clean"          'tmux has-session -t "=$S" && [ -d "$P/.duo/queue" ]'
 }
 
 messages() {
@@ -100,6 +103,12 @@ rounds() {
   ok "change after delivery"      'u status | grep -q "001 doing"'
   u cancel 1 >/dev/null
   ok "cancelled"                  'u status -a | grep -q "001 cancelled"'
+  # the coordinator pane must stay readable in terminals smaller than the initial 50 rows
+  for h in 36 24; do
+    tmux -L outer new-session -d -s "h$h" -x 120 -y "$h" "env -u TMUX tmux attach -t '$S'"
+    till "coordinator readable in $h rows" '[ "$(tmux display-message -p -t "$S:duo.0" "#{window_height}")" -lt '"$h"' ] && [ "$(tmux display-message -p -t "$S:duo.2" "#{pane_height}")" -ge 4 ]'
+    tmux -L outer kill-session -t "h$h"
+  done
   # on the very first start the coordinator can run before anything has been logged
   u stop >/dev/null; rm "$P/.duo/log.txt"
   ok "coordinator starts without a log" '(cd "$P" && timeout 2 "$DUO" _daemon >/dev/null 2>&1); [ $? = 124 ]'

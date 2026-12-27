@@ -4,7 +4,7 @@ import argparse, contextlib, fcntl, fnmatch, hashlib, json, os, re, shlex, subpr
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 AGENTS = ("claude", "codex")
 ACTIVE = ("doing", "review", "approved", "blocked")
 MAX_ROUNDS = 3
@@ -309,6 +309,8 @@ def cmd_start(o):
     tmux("bind-key", "Q", "if-shell", "-F", "#{@duo_session}",
          'confirm-before -p "Quit duo? The agents will be interrupted (y/n)" kill-session',
          'display-message "Not in a duo session"')
+    # when the terminal is smaller than 50 rows tmux would shrink the log down to one line
+    tmux("set-hook", "-w", "-t", panes["log"], "window-resized", f"resize-pane -t {panes['log']} -y 20%")
     tmux("new-window", "-d", "-t", S, "-n", "shell", "-c", d.root)
     tmux("select-pane", "-t", panes["claude"])
     with d.state() as s:
@@ -782,7 +784,7 @@ def cmd_clean(o):
         d.wt["claude"].parent.rmdir()
     old = d.root / f".duo/archive-{time.strftime('%Y%m%d-%H%M%S')}"
     old.mkdir()
-    for x in ("tasks", "messages", "state.json", "log.txt", "roles.md"):
+    for x in ("tasks", "queue", "messages", "state.json", "log.txt", "roles.md"):
         if (d.dir / x).exists():
             (d.dir / x).rename(old / x)
     print(f"Worktrees and branches removed. History in {old}")
