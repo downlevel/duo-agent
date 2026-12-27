@@ -296,6 +296,13 @@ def cmd_start(o):
         tmux("set-option", "-p", "-t", v, "@duo", {"claude": "CLAUDE", "codex": "CODEX", "log": "COORDINATORE"}[k])
     for k, v in (("pane-border-status", "top"), ("pane-border-format", " #{@duo} "), ("mouse", "on")):
         tmux("set-option", "-t", S, k, v)
+    for k, v in (("@duo_session", "1"), ("status-right-length", "60"),
+                 ("status-right", " Ctrl-b d: esci (restano al lavoro) | Ctrl-b Q: chiudi ")):
+        tmux("set-option", "-t", S, k, v)
+    # I tasti di tmux valgono per tutte le sessioni: fuori da duo Q non deve chiudere nulla.
+    tmux("bind-key", "Q", "if-shell", "-F", "#{@duo_session}",
+         'confirm-before -p "Chiudere duo? Gli agenti vengono interrotti (y/n)" kill-session',
+         'display-message "Non sei in una sessione duo"')
     tmux("new-window", "-d", "-t", S, "-n", "shell", "-c", d.root)
     tmux("select-pane", "-t", panes["claude"])
     with d.state() as s:

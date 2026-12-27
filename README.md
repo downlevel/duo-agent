@@ -7,6 +7,7 @@ Claude Code e Codex sullo stesso progetto, in due finestre affiancate, che si pa
 
 Si apre tmux: Claude a sinistra, Codex a destra, sotto il registro del coordinatore. La seconda
 finestra (`Ctrl-b n`) è una shell per te. `Ctrl-b d` esce lasciandoli al lavoro, `duo attach` rientra.
+`Ctrl-b Q` (maiuscola) chiude tutto dopo una conferma, come `duo stop`; `duo start` riprende da lì.
 
 ## Ruoli
 - Testo libero (`"scrive il codice"`), aree (`"backend: api/, db/"`) e `+ git` per chi fa i commit.

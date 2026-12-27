@@ -3,7 +3,9 @@
 set -u
 DUO="$(cd "$(dirname "$0")/.." && pwd)/duo"
 T=$(mktemp -d); P="$T/prova$$"; S="duo-prova$$"; fail=0
-trap 'tmux kill-session -t "=$S" 2>/dev/null; rm -rf "$T"' EXIT
+# server tmux separato: le sessioni vere non vengono toccate
+export TMUX_TMPDIR="$T"; unset TMUX TMUX_PANE
+trap 'tmux -L fuori kill-server 2>/dev/null; tmux kill-server 2>/dev/null; rm -rf "$T"' EXIT
 unset DUO_AGENT DUO_DIR GIT_CONFIG_PARAMETERS
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 ok()  { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
@@ -67,6 +69,24 @@ no "agente non fa merge"        'as claude "$DUO" merge -y 2>/dev/null'
 u merge -y >/dev/null; ok "merge utente" '[ -f "$P/web/p" ]'
 u roles --claude "revisiona" --codex "tutto + git" >/dev/null
 ok "ruoli cambiati"             '[ "$(cat "$P/.duo/git_owner")" = codex ]'
-u stop >/dev/null; rm "$P-duo/"*/.env
+u stop >/dev/null
+no "stop chiude la sessione"    'tmux has-session -t "=$S" 2>/dev/null'
+
+# Ctrl-b Q con un vero client: duo gira dentro un secondo tmux, a cui si mandano i tasti
+PATH="$T/bin:$PATH" u start --detach >/dev/null
+tmux new-session -d -s altra cat
+key() { tmux -L fuori send-keys -t f "$@"; }
+vedo() { tmux -L fuori capture-pane -p -t f | grep -q "$1"; }
+tmux -L fuori new-session -d -s f -x 160 -y 50 "env -u TMUX tmux attach -t '$S'"
+till "promemoria nella barra"   'vedo "Ctrl-b Q: chiudi"'
+key C-b Q; till "Q chiede conferma" 'vedo "Chiudere duo?"'
+key n; sleep 0.5
+ok "n non chiude"               'tmux has-session -t "=$S"'
+key C-b Q; till "Q richiede conferma" 'vedo "Chiudere duo?"'
+key y; till "y chiude duo"      '! tmux has-session -t "=$S" 2>/dev/null'
+tmux -L fuori new-session -d -s g -x 160 -y 50 "env -u TMUX tmux attach -t altra"; sleep 0.5
+tmux -L fuori send-keys -t g C-b Q; sleep 0.3; tmux -L fuori send-keys -t g y; sleep 0.3
+ok "Q non chiude altre sessioni" 'tmux has-session -t "=altra"'
+rm "$P-duo/"*/.env
 ok "clean"                      'u clean >/dev/null && [ ! -e "$P-duo" ] && [ -f "$P/web/p" ]'
 exit $fail
