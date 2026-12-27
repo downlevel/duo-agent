@@ -405,6 +405,7 @@ def sync(d):
 
 def cmd_daemon(o):
     d = Duo()
+    (d.dir / "log.txt").touch()      # on the first start nothing has been logged yet
     logf = open(d.dir / "log.txt")
     print("".join(logf.readlines()[-6:]), end="", flush=True)
     last_err, waiting, tick = "", {}, 0

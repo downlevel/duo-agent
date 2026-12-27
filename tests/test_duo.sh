@@ -100,6 +100,10 @@ rounds() {
   ok "change after delivery"      'u status | grep -q "001 doing"'
   u cancel 1 >/dev/null
   ok "cancelled"                  'u status -a | grep -q "001 cancelled"'
+  # on the very first start the coordinator can run before anything has been logged
+  u stop >/dev/null; rm "$P/.duo/log.txt"
+  (cd "$P" && timeout 2 "$DUO" _daemon >/dev/null 2>&1); rc=$?
+  ok "coordinator starts without a log" '[ $rc = 124 ]'
 }
 
 # Ctrl-b Q with a real client: duo runs inside a second tmux, which receives the keys
