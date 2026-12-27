@@ -10,17 +10,9 @@ One builds, the other reviews, and nothing is committed until the reviewer appro
     cd ~/my-project
     duo start --claude "backend: api/, db/ + git" --codex "frontend: web/"
 
-```
-┌ CLAUDE ─────────────────────┬ CODEX ──────────────────────┐
-│ the real Claude Code,       │ the real Codex CLI,         │
-│ in its own git worktree     │ in its own git worktree     │
-├ COORDINATOR ────────────────┴─────────────────────────────┤
-│ + task 001 for codex: Login                               │
-│ ▣ codex delivers 001 (files: 3)                           │
-│ ✓ claude approves 001                                     │
-│ ✔ task 001 closed, commit 1a2b3c4                         │
-└───────────────────────────────────────────────────────────┘
-```
+![Codex builds a small feature, Claude Code reviews it and commits it](docs/demo.gif)
+
+*A real session, about a minute long, played at 2x speed.*
 
 This opens tmux: Claude on the left, Codex on the right, the coordinator log below. The second
 window (`Ctrl-b n`) is a shell for you. `Ctrl-b d` leaves while they keep working, `duo attach` gets you back in.

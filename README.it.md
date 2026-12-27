@@ -8,6 +8,10 @@ Uno sviluppa, l'altro revisiona, e nulla viene committato finché chi revisiona 
     cd ~/mio-progetto
     duo start --claude "backend: api/, db/ + git" --codex "frontend: web/"
 
+![Codex sviluppa una piccola funzione, Claude Code la revisiona e fa il commit](docs/demo.gif)
+
+*Una sessione vera di circa un minuto, a velocità doppia.*
+
 Si apre tmux: Claude a sinistra, Codex a destra, sotto il registro del coordinatore. La seconda
 finestra (`Ctrl-b n`) è una shell per te. `Ctrl-b d` esce lasciandoli al lavoro, `duo attach` rientra.
 `Ctrl-b Q` (maiuscola) chiude tutto dopo una conferma, come `duo stop`; `duo start` riprende da lì.
