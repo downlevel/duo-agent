@@ -6,17 +6,26 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v shellcheck || (sudo apt-get update && sudo apt-get install -y shellcheck)
+      - run: shellcheck hooks/_dispatch tests/test_duo.sh
+  test:
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
+      fail-fast: false
       matrix:
-        python: ["3.9", "3.x"]
+        include:
+          - { os: ubuntu-24.04, python: "3.9" }
+          - { os: ubuntu-latest, python: "3.x" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: sudo apt-get update && sudo apt-get install -y tmux shellcheck
-      - run: shellcheck hooks/_dispatch tests/test_duo.sh
+      - run: command -v tmux || (sudo apt-get update && sudo apt-get install -y tmux)
       - run: tests/test_duo.sh
