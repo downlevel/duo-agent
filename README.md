@@ -1,49 +1,61 @@
 # duo
 
-Claude Code e Codex sullo stesso progetto, in due finestre affiancate, che si passano i compiti da soli.
+English | [Italiano](README.it.md)
 
-    cd /opt/apps/mio-progetto
+Claude Code and Codex on the same project, side by side, handing tasks to each other.
+
+    cd ~/my-project
     duo start --claude "backend: api/, db/ + git" --codex "frontend: web/"
 
-Si apre tmux: Claude a sinistra, Codex a destra, sotto il registro del coordinatore. La seconda
-finestra (`Ctrl-b n`) è una shell per te. `Ctrl-b d` esce lasciandoli al lavoro, `duo attach` rientra.
-`Ctrl-b Q` (maiuscola) chiude tutto dopo una conferma, come `duo stop`; `duo start` riprende da lì.
+This opens tmux: Claude on the left, Codex on the right, the coordinator log below. The second
+window (`Ctrl-b n`) is a shell for you. `Ctrl-b d` leaves while they keep working, `duo attach` gets you back in.
+`Ctrl-b Q` (capital Q) closes everything after a confirmation, like `duo stop`; `duo start` picks up from there.
 
-## Ruoli
-- Testo libero (`"scrive il codice"`), aree (`"backend: api/, db/"`) e `+ git` per chi fa i commit.
-- Le aree accettano jolly: `plugin-*/` copre anche le cartelle create in seguito.
-- Senza `+ git` i commit li fai tu con `duo commit N -m "..."`.
-- Si cambiano quando vuoi: `duo roles --claude "..." --codex "..." --git claude|codex|utente`.
-- Il controllo delle aree segnala gli sconfinamenti alla consegna, non li impedisce.
+The command's messages, and the instructions it gives the agents, are currently in Italian.
 
-## Uso
-Parla direttamente con uno dei due, oppure crea compiti:
+## Installation
+You need Python 3, git, tmux (tested with 3.4 on Linux), and the `claude` and `codex` commands installed and signed in.
 
-    duo task "Login" --build codex --body "dettagli"
+    git clone https://github.com/downlevel/duo-agent.git
+    ln -s "$PWD/duo-agent/duo" /usr/local/bin/duo    # may need sudo
 
-`todo → doing → review → approved → done`. Chi sviluppa non approva; dopo 3 respingimenti decidi tu.
+## Roles
+- Free text (`"writes the code"`), areas (`"backend: api/, db/"`), and `+ git` for whoever makes the commits.
+- Areas accept wildcards: `plugin-*/` also covers folders created later.
+- Without `+ git`, you make the commits yourself with `duo commit N -m "..."`.
+- Change them whenever you like: `duo roles --claude "..." --codex "..." --git claude|codex|utente` (`utente` is you, the user).
+- The area check reports out-of-area changes on delivery; it does not prevent them.
 
-| Comando | Cosa fa |
+## Usage
+Talk directly to either agent, or create tasks:
+
+    duo task "Login" --build codex --body "details"
+
+`todo → doing → review → approved → done`. Whoever builds a task cannot approve it; after 3 rejections, you decide.
+
+| Command | What it does |
 |---|---|
-| `duo status`, `duo show N`, `duo diff N` | stato, storia, modifiche |
-| `duo pause` / `duo resume` | ferma e riprende i messaggi |
-| `duo unblock N -m "decisione"`, `duo cancel N` | intervieni su un compito |
-| `duo restart claude` | riapre un agente che si è chiuso |
-| `duo merge` | unisce tutto nel branch principale (solo tu; il push resta manuale) |
-| `duo stop`, `duo clean` | chiude; rimuove worktree e branch già uniti |
+| `duo status`, `duo show N`, `duo diff N` | status, history, changes |
+| `duo pause` / `duo resume` | stops and resumes messages |
+| `duo unblock N -m "decision"`, `duo cancel N` | step in on a task |
+| `duo restart claude` | reopens an agent that has exited |
+| `duo merge` | merges everything into the main branch (only you; pushing stays manual) |
+| `duo stop`, `duo clean` | closes the session; removes worktrees and branches already merged |
 
-## Come funziona
-- Worktree in `<progetto>-duo/claude` e `<progetto>-duo/codex`, branch `duo/claude` e `duo/codex`.
-- Stato in `<progetto>/.duo/`, escluso da git tramite `.git/info/exclude`. Nessun file del progetto viene modificato.
-- Il coordinatore consegna i messaggi, esegue i commit approvati e riallinea i worktree liberi.
-  Non scrive se stai digitando nella finestra o se c'è una richiesta di permesso aperta.
-- Hook git attivi solo nelle finestre degli agenti: niente push, niente commit sul branch principale,
-  niente commit da chi non ha il ruolo. Fermano gli errori, non sono una barriera di sicurezza.
+## How it works
+- Worktrees in `<project>-duo/claude` and `<project>-duo/codex`, on branches `duo/claude` and `duo/codex`.
+- State lives in `<project>/.duo/`, excluded from git through `.git/info/exclude`. No project files are modified.
+- The coordinator delivers messages, makes approved commits, and realigns idle worktrees.
+  It does not write to a window while you are typing in it or while a permission prompt is open.
+- Git hooks are active only in the agents' windows: no pushes, no commits on the main branch,
+  no commits from an agent without the git role. They catch mistakes; they are not a security barrier.
 
-## Da sapere
-- I worktree non contengono i file ignorati da git (`.env`, `node_modules`): usa `--link .env`
-  o installa le dipendenze in ciascuno. Un file collegato è lo stesso file, non una copia.
-- Al primo avvio in un progetto i due agenti chiedono se ti fidi della cartella.
-- Se lasci un testo scritto a metà in una finestra per più di 8 secondi, un messaggio può accodarsi lì.
+## Good to know
+- Worktrees do not contain files ignored by git (`.env`, `node_modules`): use `--link .env`
+  or install dependencies in each one. A linked file is the same file, not a copy.
+- The first time you start duo in a project, both agents ask whether you trust the folder.
+- If you leave half-written text in a window for more than 8 seconds, a message may be appended to it.
 
-Test: `tests/test_duo.sh` (agenti finti, non consuma abbonamenti).
+Tests: `tests/test_duo.sh` (uses fake agents, so it does not consume your subscriptions).
+
+License: [MIT](LICENSE).
