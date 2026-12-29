@@ -52,6 +52,7 @@ Parla direttamente con uno dei due, oppure crea compiti:
 Non serve lasciare duo aperto: `duo start` nello stesso progetto riprende l'ultima conversazione di entrambi
 (`claude --continue`, `codex resume --last`), con ruoli, compiti, messaggi in coda e modifiche non committate.
 
+- Se un agente si è chiuso ma la sessione è rimasta aperta, `duo start` e `duo attach` lo riaprono con la sua ultima conversazione.
 - Se chiudi mentre un agente lavora, l'operazione si interrompe: alla riapertura scrivigli "continua".
 - `--claude-args` e `--codex-args` non vengono ricordati: ripetili a ogni `duo start`.
 - Per una conversazione più vecchia: `/resume` nel riquadro dell'agente.

@@ -91,6 +91,21 @@ messages() {
   u resume; till "resumed"        'pane 1 | grep -q "hello pause"'
   tmux send-keys -t "$S:duo.0" "❯ 1. Yes" Enter; u send claude "during prompt" >/dev/null; sleep 2.5
   no "does not write into a permission prompt" 'pane 0 | grep -q "during prompt"'
+  # an agent that exits leaves a dead pane: going back in reopens it, without touching the other
+  dead() { [ "$(tmux display-message -p -t "$S:duo.$1" "#{pane_dead}")" = 1 ]; }
+  pid()  { tmux display-message -p -t "$S:duo.$1" "#{pane_pid}"; }
+  # shellcheck disable=SC2034  # used by eval
+  other=$(pid 1)
+  tmux send-keys -t "$S:duo.0" C-d; till "claude exited" 'dead 0'
+  as codex "$DUO" attach >/dev/null
+  ok "an agent does not reopen the other" 'dead 0'
+  u start --detach >/dev/null
+  no "start reopens an exited agent" 'dead 0'
+  ok "reopened with its conversation" 'tmux display-message -p -t "$S:duo.0" "#{pane_start_command}" | grep -q -- "--continue"'
+  ok "the running agent is left alone" '[ "$(pid 1)" = "$other" ]'
+  tmux send-keys -t "$S:duo.1" C-d; till "codex exited" 'dead 1'
+  u attach >/dev/null
+  no "attach reopens an exited agent" 'dead 1'
 }
 
 rounds() {

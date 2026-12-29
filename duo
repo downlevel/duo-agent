@@ -4,7 +4,7 @@ import argparse, contextlib, fcntl, fnmatch, hashlib, json, os, re, shlex, subpr
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 AGENTS = ("claude", "codex")
 ACTIVE = ("doing", "review", "approved", "blocked")
 MAX_ROUNDS = 3
@@ -232,6 +232,22 @@ def session_up(d):
     return run("tmux", "has-session", "-t", "=" + d.session, check=False).returncode == 0
 
 
+def reopen(d, s, a, new=False):
+    tmux("respawn-pane", "-k", "-t", s["panes"][a], "-c", d.wt[a], agent_cmd(d, a, s["extra"][a], resume=not new))
+
+
+def reopen_exited(d):
+    """Agents that have exited leave a dead pane: resume their conversation before going back in."""
+    if d.me != "user":
+        return
+    s = d.read()
+    for a in AGENTS:
+        if tmux("display-message", "-p", "-t", s["panes"][a], "#{pane_dead}", check=False) == "1":
+            reopen(d, s, a)
+            d.log(f"{a} had exited: reopened")
+            print(f"{a} had exited: reopened with its latest conversation")
+
+
 def attach(d):
     if not sys.stdout.isatty():
         print(f"To enter: tmux attach -t {d.session}")
@@ -247,6 +263,7 @@ def cmd_start(o):
         die("`duo start` is for the user to run")
     if session_up(d):
         print("Session already running: attaching (use `duo roles` to change roles).")
+        reopen_exited(d)
         return attach(d)
     first = not (d.dir / "state.json").exists()
     if run("git", "rev-parse", "--verify", "HEAD", cwd=d.root, check=False).returncode:
@@ -721,9 +738,7 @@ def cmd_resume(o):
 def cmd_restart(o):
     d = Duo()
     user_only(d, "restart")
-    s = d.read()
-    tmux("respawn-pane", "-k", "-t", s["panes"][o.agent], "-c", d.wt[o.agent],
-         agent_cmd(d, o.agent, s["extra"][o.agent], resume=not o.new))
+    reopen(d, d.read(), o.agent, o.new)
 
 
 def cmd_merge(o):
@@ -753,6 +768,7 @@ def cmd_attach(o):
     d = Duo()
     if not session_up(d):
         die("session not running: use `duo start`")
+    reopen_exited(d)
     attach(d)
 
 

@@ -59,6 +59,7 @@ Talk directly to either agent, or create tasks:
 You don't need to leave duo open: `duo start` in the same project resumes the latest conversation of both agents
 (`claude --continue`, `codex resume --last`), along with roles, tasks, queued messages, and uncommitted changes.
 
+- If an agent has exited while the session stayed open, `duo start` and `duo attach` reopen it with its latest conversation.
 - If you close while an agent is working, the operation is interrupted: after reopening, tell it to continue.
 - `--claude-args` and `--codex-args` are not remembered: pass them again on every `duo start`.
 - For an older conversation: `/resume` in the agent's pane.
