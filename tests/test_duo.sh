@@ -127,6 +127,15 @@ rounds() {
   # on the very first start the coordinator can run before anything has been logged
   u stop >/dev/null; rm "$P/.duo/log.txt"
   ok "coordinator starts without a log" '(cd "$P" && timeout 2 "$DUO" _daemon >/dev/null 2>&1); [ $? = 124 ]'
+  # start resumes both conversations, start --new opens new ones but keeps tasks and roles
+  cmd() { tmux display-message -p -t "$S:duo.$1" "#{pane_start_command}"; }
+  u start --detach >/dev/null
+  ok "start resumes both"         'cmd 0 | grep -q -- "--continue" && cmd 1 | grep -q "resume --last"'
+  no "start --new refused while running" 'u start --new --detach >/dev/null 2>&1'
+  ok "the session is left alone"  'cmd 0 | grep -q -- "--continue"'
+  u stop >/dev/null; u start --new --detach >/dev/null
+  ok "start --new opens new conversations" 'cmd 0 | grep -q "duo next" && cmd 1 | grep -q "duo next" && ! { cmd 0; cmd 1; } | grep -qE -- "--continue|resume --last"'
+  ok "start --new keeps tasks and roles" 'u status -a | grep -q "001 cancelled" && u roles | grep -q "backend: api/"'
 }
 
 # Ctrl-b Q with a real client: duo runs inside a second tmux, which receives the keys

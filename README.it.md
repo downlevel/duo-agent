@@ -56,7 +56,8 @@ Non serve lasciare duo aperto: `duo start` nello stesso progetto riprende l'ulti
 - Se chiudi mentre un agente lavora, l'operazione si interrompe: alla riapertura scrivigli "continua".
 - `--claude-args` e `--codex-args` non vengono ricordati: ripetili a ogni `duo start`.
 - Per una conversazione più vecchia: `/resume` nel riquadro dell'agente.
-- Per una conversazione nuova, mantenendo i compiti: `duo restart claude --new` (o `codex`) dalla finestra shell.
+- Per conversazioni nuove, mantenendo compiti e ruoli: `duo start --new`. Utile tra un compito e l'altro, per non far crescere il contesto.
+- A sessione aperta, per un solo agente: `duo restart claude --new` (o `codex`) dalla finestra shell.
 - `duo clean` azzera: archivia i compiti, e il `duo start` successivo apre conversazioni nuove.
 - `Ctrl-b d` serve solo se vuoi che gli agenti continuino a lavorare mentre non ci sei.
 

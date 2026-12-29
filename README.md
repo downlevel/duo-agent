@@ -63,7 +63,8 @@ You don't need to leave duo open: `duo start` in the same project resumes the la
 - If you close while an agent is working, the operation is interrupted: after reopening, tell it to continue.
 - `--claude-args` and `--codex-args` are not remembered: pass them again on every `duo start`.
 - For an older conversation: `/resume` in the agent's pane.
-- For a new conversation, keeping the tasks: `duo restart claude --new` (or `codex`) from the shell window.
+- For new conversations, keeping tasks and roles: `duo start --new`. Useful between tasks, so the context does not keep growing.
+- With the session open, for one agent only: `duo restart claude --new` (or `codex`) from the shell window.
 - `duo clean` starts over: it archives the tasks, and the next `duo start` opens new conversations.
 - `Ctrl-b d` is only needed if you want the agents to keep working while you are away.
 
