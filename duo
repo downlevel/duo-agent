@@ -4,7 +4,7 @@ import argparse, contextlib, fcntl, fnmatch, hashlib, json, os, re, shlex, subpr
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 AGENTS = ("claude", "codex")
 ACTIVE = ("doing", "review", "approved", "blocked")
 MAX_ROUNDS = 3
@@ -574,6 +574,10 @@ def cmd_approve(o):
         cmd = f"duo commit {tid} -m \"message\""
         if s["git"] != d.me:
             d.send(s, s["git"], f"Task {tid} approved, still to be committed: {cmd}")
+        # when an agent commits, the builder hears about it from the commit; the user's log is not visible to agents
+        if s["git"] == "user" and t["builder"] in AGENTS:
+            d.send(s, t["builder"], f"Task {tid} approved by {d.me}. The user makes the commit: suggest the command "
+                                    f"to them, with a commit message, then wait: {cmd}")
     print(f"Approved {tid}." + (f" You have the git role: {cmd}" if s["git"] == d.me else f" To be committed by: {s['git']}"))
 
 

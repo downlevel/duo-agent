@@ -65,6 +65,7 @@ assert [o(\"App-x1/a/b\"),o(\"app/x\"),o(\"application/x\"),o(\"x/App-1/a\")]==[
   git init -q --bare "$T/remote"
   no "no push by an agent"        'as claude git push -q "$T/remote" duo/claude 2>/dev/null'
   ok "approved commit"            'as claude "$DUO" commit 1 -m "page" | grep -q OK'
+  no "no extra approval notice when an agent commits" 'grep -rq "approved by" "$P/.duo/log.txt" "$P/.duo/queue"'
   till "claude realigned"         '[ -f "$P-duo/claude/web/p" ]'
   no "no merge by an agent"       'as claude "$DUO" merge -y 2>/dev/null'
   u merge -y >/dev/null; ok "merge by the user" '[ -f "$P/web/p" ]'
@@ -106,6 +107,12 @@ messages() {
   tmux send-keys -t "$S:duo.1" C-d; till "codex exited" 'dead 1'
   u attach >/dev/null
   no "attach reopens an exited agent" 'dead 1'
+  # when the user makes the commits, the builder must still hear about the approval
+  u roles --git user >/dev/null; u task "notify" --build codex >/dev/null
+  as codex "$DUO" claim 1 >/dev/null; echo n > "$P-duo/codex/web/n"; as codex "$DUO" deliver 1 -m n >/dev/null
+  as claude "$DUO" approve 1 >/dev/null
+  till "builder told of the approval" 'grep -q "→ codex: .*Task 001 approved by claude" "$P/.duo/log.txt"'
+  ok "user told of the approval"  'grep -q "FOR YOU: Task 001 approved" "$P/.duo/log.txt"'
 }
 
 rounds() {
