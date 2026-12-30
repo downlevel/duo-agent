@@ -1,10 +1,10 @@
 #!/bin/bash
 # Runs the full cycle with fake agents (no subscription is consumed).
 # Without arguments every section runs in parallel, each in its own project and tmux server.
-# To run one: tests/test_duo.sh flow|messages|rounds|keys
+# To run one: tests/test_duo.sh flow|messages|rounds|keys|updates
 # shellcheck disable=SC2016,SC2317,SC2329  # conditions are run by eval, sections are called by name
 set -u
-SECTIONS="flow messages rounds keys"
+SECTIONS="flow messages rounds keys updates"
 if [ $# = 0 ]; then
   out=$(mktemp -d); trap 'rm -rf "$out"' EXIT; fail=0; pids=""
   for x in $SECTIONS; do "$0" "$x" > "$out/$x" 2>&1 & pids="$pids $x:$!"; done
@@ -19,6 +19,7 @@ DUO="$(cd "$(dirname "$0")/.." && pwd)/duo"
 T=$(mktemp -d); P="$T/test$$"; S="duo-test$$"; fail=0
 # separate tmux server: real sessions are not touched
 export TMUX_TMPDIR="$T"; unset TMUX TMUX_PANE
+export DUO_NO_UPDATE_CHECK=1 XDG_CACHE_HOME="$T/cache"   # no network
 trap 'tmux -L outer kill-server 2>/dev/null; tmux kill-server 2>/dev/null; rm -rf "$T"' EXIT
 unset DUO_AGENT DUO_DIR GIT_CONFIG_PARAMETERS
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
@@ -163,6 +164,29 @@ keys() {
   till "Q outside duo only shows a note" 'tmux -L outer capture-pane -p -t g | grep -q "Not in a duo session"'
   tmux -L outer send-keys -t g y; sleep 0.3
   ok "Q does not close other sessions" 'tmux has-session -t "=other"'
+}
+
+# the public repository is replaced by a local one, through git's insteadOf
+updates() {
+  ok "opt-out reaches the coordinator" 'tmux display-message -p -t "$S:duo.2" "#{pane_start_command}" | grep -q DUO_NO_UPDATE_CHECK=1'
+  u stop >/dev/null
+  export GIT_CONFIG_GLOBAL="$T/gitconfig"
+  git config --global "url.file://$T/pub.insteadOf" https://github.com/downlevel/duo-agent.git
+  notice() { rm -f "$P/.duo/log.txt"; (cd "$P" && timeout 3 "$DUO" _daemon 2>&1); }
+  pub()    { git -C "$P" push -q "$T/pub" "main:refs/tags/$1"; }
+  git init -q --bare "$T/pub"; pub v0.0.9; pub v99.0.0-rc1
+  no "opt-out: no notice, no request" 'notice | grep -q "is available" || [ -e "$T/cache" ]'
+  unset DUO_NO_UPDATE_CHECK
+  no "no notice when up to date"  'notice | grep -q "is available"'
+  ok "the check is remembered"    'grep -q "0.0.9" "$T/cache/duo/update.json"'
+  pub v99.2.0; pub v99.10.0
+  no "asks at most once a day"    'notice | grep -q "is available"'
+  rm -r "$T/cache"
+  ok "notice of the newest version" 'notice | grep -q "duo 99.10.0 is available (you have .*): git -C .* pull"'
+  mv "$T/pub" "$T/gone"
+  ok "notice repeated from memory" 'notice | grep -q "duo 99.10.0 is available"'
+  rm -r "$T/cache"
+  ok "silent without a network"   '[ -z "$(notice)" ] && [ -e "$T/cache/duo/update.json" ]'
 }
 
 case " $SECTIONS " in *" $1 "*) "$1" ;; *) echo "unknown section: $1"; exit 2 ;; esac

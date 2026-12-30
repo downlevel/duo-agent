@@ -32,6 +32,16 @@ Developed and tested on Linux. macOS has not been tried yet: reports are welcome
     git clone https://github.com/downlevel/duo-agent.git
     ln -s "$PWD/duo-agent/duo" /usr/local/bin/duo    # may need sudo
 
+## Updating
+    git -C path/to/duo-agent pull
+
+When a new version is out, the coordinator pane tells you. duo never updates itself.
+To find out, it reads this repository's public tags at most once a day (`git ls-remote`), sending nothing about you
+or your project; GitHub sees your IP address, as with any `git pull`. To turn it off: `export DUO_NO_UPDATE_CHECK=1`
+before `duo start`.
+
+Versions up to 0.1.4 do not have this notice. `duo --version` shows yours; to be notified by GitHub: *Watch → Custom → Releases*.
+
 ## Roles
 - Free text (`"writes the code"`), areas (`"backend: api/, db/"`), and `+ git` for whoever makes the commits.
 - Areas accept wildcards: `plugin-*/` also covers folders created later.

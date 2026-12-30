@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """duo - Claude Code and Codex working on the same project, side by side."""
-import argparse, contextlib, fcntl, fnmatch, hashlib, json, os, re, shlex, subprocess, sys, time
+import argparse, contextlib, fcntl, fnmatch, hashlib, json, os, re, shlex, subprocess, sys, threading, time
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent
-VERSION = "0.1.4"
+VERSION = "0.1.5"
 AGENTS = ("claude", "codex")
 ACTIVE = ("doing", "review", "approved", "blocked")
 MAX_ROUNDS = 3
+REPO = "https://github.com/downlevel/duo-agent.git"
 LEGACY = {"utente": "user", "nessuno": "none"}      # values saved by the first, Italian-only version
 TYPING_GRACE = 8      # seconds since the user's last keystroke before writing to a window
 DIALOG = re.compile(r"[❯›>]\s*\d+\.\s|enter to (confirm|continue|select|submit)|esc to cancel", re.I)
@@ -315,8 +316,10 @@ def cmd_start(o):
     panes["claude"] = tmux("new-session", "-d", "-P", "-F", "#{pane_id}", "-s", S, "-n", "duo", "-x", "200", "-y", "50",
                            "-c", d.wt["claude"], agent_cmd(d, "claude", o.claude_args, resume))
     tmux("set-option", "-t", S, "remain-on-exit", "on")
+    # a tmux server that is already running does not see the variables of this shell
+    no_check = ["env", "DUO_NO_UPDATE_CHECK=1"] if os.environ.get("DUO_NO_UPDATE_CHECK") else []
     panes["log"] = tmux("split-window", "-v", "-l", "9", "-P", "-F", "#{pane_id}", "-t", panes["claude"], "-c", d.root,
-                        shlex.join([sys.executable, str(HOME / "duo"), "_daemon"]))
+                        shlex.join([*no_check, sys.executable, str(HOME / "duo"), "_daemon"]))
     panes["codex"] = tmux("split-window", "-h", "-P", "-F", "#{pane_id}", "-t", panes["claude"], "-c", d.wt["codex"],
                           agent_cmd(d, "codex", o.codex_args, resume))
     for k, v in panes.items():
@@ -426,13 +429,45 @@ def sync(d):
                 d.send(s, "claude" if s["git"] == "claude" else "user", txt)
 
 
+def check_update(d):
+    """Log a line if a newer version is out. Reads the public tags at most once a day; never updates by itself."""
+    try:
+        cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "duo" / "update.json"
+        try:
+            c = json.loads(cache.read_text())
+            latest, age = str(c["latest"]), time.time() - c["at"]
+        except (OSError, ValueError, KeyError, TypeError):
+            latest, age = "", -1
+        nums = lambda v: tuple(int(x) for x in v.split("."))
+        if not 0 <= age < 86400:
+            # saved before asking, so that without a network it does not retry at every start
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps({"at": time.time(), "latest": latest}))
+            env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"}
+            out = subprocess.run(["git", "ls-remote", "--tags", REPO], cwd="/", env=env, text=True, timeout=15,
+                                 stdin=subprocess.DEVNULL, capture_output=True).stdout
+            tags = re.findall(r"refs/tags/v(\d+(?:\.\d+)+)$", out, re.M)
+            if tags:
+                latest = max(tags, key=nums)
+                cache.write_text(json.dumps({"at": time.time(), "latest": latest}))
+        # from the file, not from VERSION: it may have been updated while this session was open
+        have = re.search(r'^VERSION = "([\d.]+)"', (HOME / "duo").read_text(), re.M).group(1)
+        if latest and nums(latest) > nums(have):
+            d.log(f"⬆ duo {latest} is available (you have {have}): git -C {shlex.quote(str(HOME))} pull")
+    except Exception:
+        pass      # an update notice must never get in the way
+
+
 def cmd_daemon(o):
     d = Duo()
     (d.dir / "log.txt").touch()      # on the first start nothing has been logged yet
     logf = open(d.dir / "log.txt")
     print("".join(logf.readlines()[-6:]), end="", flush=True)
-    last_err, waiting, tick = "", {}, 0
+    last_err, waiting, tick, next_check = "", {}, 0, 0
     while True:
+        if time.time() >= next_check and not os.environ.get("DUO_NO_UPDATE_CHECK"):
+            next_check = time.time() + 86400
+            threading.Thread(target=check_update, args=(d,), daemon=True).start()
         try:
             for f in sorted((d.dir / "requests").glob("*.json")):
                 req = json.loads(f.read_text())
